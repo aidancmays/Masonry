@@ -52,6 +52,8 @@ namespace Masonry
         [Min(0.001f)] public float joinDistance;
         [Tooltip("How often growth continues from the deepest open socket instead of a random one. 0 = bushy layouts, 1 = long winding ones. Deeper layouts leave room for objectives that must each be further in.")]
         [Range(0f, 1f)] public float depthBias;
+        [Tooltip("Caps with a tag that a tag rule still needs (a dead-end objective room) may be placed while the layout grows, competing with normal pieces by weight. Off: caps only close what is left open at the end, when tag counts are usually already met, so tagged caps rarely appear.")]
+        public bool tagCapsInGrowth;
 
         public static LayoutSettings Default => new()
         {

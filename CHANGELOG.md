@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.10.0] - 2026-12-05
+
+- `LayoutSettings.tagCapsInGrowth`: caps with a tag a rule still needs may be placed while the layout grows, so
+  dead-end objective rooms appear (before, exact tag counts were always met by normal pieces first). Off by default.
+
 ## [0.9.0] - 2026-11-24
 
 - `BuildOptions.linkedTagCounts`: tag counts for linked levels built from a given set, so a game can spread a fixed

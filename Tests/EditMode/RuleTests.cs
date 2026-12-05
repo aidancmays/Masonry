@@ -111,6 +111,56 @@ namespace Masonry.Tests
             }
         }
 
+        // A dead-end objective room (a tagged cap) next to an objective you walk through.
+        static List<PieceDefinition> PiecesWithObjectiveCap()
+        {
+            var pieces = Pieces();
+            pieces.Add(Cell("Objective Alcove", PieceRole.Cap, 1f, new[] { Objective }, South));
+            return pieces;
+        }
+
+        static int CountTagged(List<PieceDefinition> pieces, LayoutSettings settings, string name, out int valid)
+        {
+            int placed = 0;
+            valid = 0;
+            for (int seed = 0; seed < 60; seed++)
+            {
+                var layout = new LayoutGenerator(pieces, settings, null, Objectives, KeyTiles, DeadEnds).Generate(seed);
+                if (layout.Valid) valid++;
+                foreach (var p in layout.Placements)
+                    if (pieces[p.piece].name == name) placed++;
+            }
+            return placed;
+        }
+
+        [Test]
+        public void TaggedCapsOnlyAppearWhenTheyMayGrow()
+        {
+            var pieces = PiecesWithObjectiveCap();
+            // Growth fills the objective count first, so the closing pass rarely gets to use it.
+            int off = CountTagged(pieces, Settings, "Objective Alcove", out _);
+
+            var early = Settings;
+            early.tagCapsInGrowth = true;
+            int placed = CountTagged(pieces, early, "Objective Alcove", out int valid);
+            Assert.Greater(placed, off + 10);
+            Assert.Greater(valid, 50);
+        }
+
+        [Test]
+        public void TaggedCapsInGrowthKeepTheTagRules()
+        {
+            var pieces = PiecesWithObjectiveCap();
+            var settings = Settings;
+            settings.tagCapsInGrowth = true;
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var layout = new LayoutGenerator(pieces, settings, null, Objectives, KeyTiles, DeadEnds).Generate(seed);
+                if (!layout.Valid) continue;
+                Assert.AreEqual(3, layout.CountWithTag(Objective), $"seed {seed}");
+            }
+        }
+
         static List<List<int>> Adjacency(Layout layout)
         {
             var adjacency = new List<List<int>>();

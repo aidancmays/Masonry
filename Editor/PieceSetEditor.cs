@@ -89,6 +89,7 @@ namespace Masonry.Editor
             }
             EditorGUILayout.PropertyField(settings.FindPropertyRelative("attempts"));
             EditorGUILayout.PropertyField(settings.FindPropertyRelative("depthBias"));
+            EditorGUILayout.PropertyField(settings.FindPropertyRelative("tagCapsInGrowth"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("gridSize"));
             using (new EditorGUI.IndentLevelScope())
             {

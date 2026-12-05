@@ -289,7 +289,8 @@ namespace Masonry
             for (int p = 0; p < pieces.Count; p++)
             {
                 var d = pieces[p];
-                if (d.role != role || (owedOnly && !IsOwed(p)) || Weight(p) <= 0f)
+                bool earlyCap = role == PieceRole.Normal && settings.tagCapsInGrowth && d.role == PieceRole.Cap && OwesTag(p);
+                if ((d.role != role && !earlyCap) || (owedOnly && !IsOwed(p)) || Weight(p) <= 0f)
                     continue;
                 if (contentOnly && !d.HasAnyTag(deadEnds.tags))
                     continue;
@@ -555,6 +556,16 @@ namespace Masonry
             var d = pieces[piece];
             if (counts[piece] < d.minCount)
                 return true;
+            for (int r = 0; r < tagRules.Length; r++)
+                if (tagCounts[r] < tagRules[r].minCount && d.HasTag(tagRules[r].tag))
+                    return true;
+            return false;
+        }
+
+        // Has the piece a tag whose rule is still short of its minimum?
+        bool OwesTag(int piece)
+        {
+            var d = pieces[piece];
             for (int r = 0; r < tagRules.Length; r++)
                 if (tagCounts[r] < tagRules[r].minCount && d.HasTag(tagRules[r].tag))
                     return true;

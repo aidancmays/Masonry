@@ -133,6 +133,13 @@ begin in it.
 from the deepest open socket instead of a random one: 0 gives bushy layouts, higher values long winding ones.
 Deeper layouts leave room for many tagged pieces that each have to sit further in (tag rule *Step*).
 
+## Tagged caps in growth
+
+Caps normally only close the sockets left open once the layout has grown. By then tag rules with an exact count
+(three objectives) are usually met by normal pieces, so a tagged cap (a dead-end objective room) almost never gets
+placed. Turn on *Tag Caps In Growth* (Piece Set layout settings) and caps with a tag that a rule still needs compete
+with normal pieces by weight while the layout grows, so a dead-end objective is as likely as one you walk through.
+
 ## Build options
 
 Games that reuse one set across many levels pass `BuildOptions` (`builder.Build(seed, options)`,
