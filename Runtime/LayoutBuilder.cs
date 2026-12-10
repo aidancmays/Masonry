@@ -38,6 +38,12 @@ namespace Masonry
         public event Action<LayoutBuilder> Cleared;
 
         readonly List<LevelLayout> levels = new();
+        readonly List<List<Piece>> levelPieces = new();
+        readonly List<GameObject> borders = new();
+        bool builtAsPreview;
+
+        /// <summary>Name of the object each level's generated borders are drawn under.</summary>
+        public const string BordersName = "Borders";
 
         /// <summary>Flags of the last build (see <see cref="Masonry.Flags"/>).</summary>
         public IReadOnlyCollection<string> Flags { get; private set; } = Array.Empty<string>();
@@ -70,6 +76,7 @@ namespace Masonry
                 return null;
             }
 
+            builtAsPreview = preview;
             Flags = Masonry.Flags.With(options.flags, null);
             levels.AddRange(LevelPlan.Generate(pieceSet, seed, options));
             for (int l = 0; l < levels.Count; l++)
@@ -106,12 +113,67 @@ namespace Masonry
                 }
 
                 BoundaryResolver.Resolve(pieces, level.Set);
+                if (level.Set.GeneratedBorders)
+                    foreach (var piece in pieces)
+                        foreach (var b in piece.Boundaries)
+                            if (!b.HandArt)
+                                b.HideAll();
                 built.AddRange(pieces);
+                levelPieces.Add(pieces);
             }
 
+            DrawBorders(null);
             Layout = levels[0].Layout;
             Built?.Invoke(this);
             return Layout;
+        }
+
+        /// <summary>
+        /// Draws the generated borders again with a game's changes (a fence between areas locked apart, doors in some
+        /// gaps, sealed paths). Levels whose Piece Set has generated borders off are left alone.
+        /// </summary>
+        public void RebuildBorders(BorderOverrides overrides) => DrawBorders(overrides);
+
+        void DrawBorders(BorderOverrides overrides)
+        {
+            ClearBorders();
+            for (int l = 0; l < levels.Count && l < levelPieces.Count; l++)
+            {
+                var set = levels[l].Set;
+                if (set == null || !set.GeneratedBorders)
+                    continue;
+                var go = BorderBuilder.Build(transform, levelPieces[l], set, overrides, l == 0 ? BordersName : $"{BordersName} ({set.name})");
+                if (go == null)
+                    continue;
+                if (builtAsPreview)
+                    SetHideFlags(go.transform, HideFlags.DontSave);
+                borders.Add(go);
+            }
+        }
+
+        void ClearBorders()
+        {
+            foreach (var go in borders)
+                Destroy(go);
+            borders.Clear();
+            // Leftovers (a reload, or a build before these were tracked).
+            for (int i = transform.childCount - 1; i >= 0; i--)
+            {
+                var child = transform.GetChild(i);
+                if (child.name.StartsWith(BordersName) && !child.TryGetComponent<Piece>(out _))
+                    Destroy(child.gameObject);
+            }
+        }
+
+        static void Destroy(GameObject go)
+        {
+            if (go == null)
+                return;
+            go.SetActive(false);
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(go);
+            else
+                DestroyImmediate(go);
         }
 
         /// <summary>Removes every piece under this transform, including previews.</summary>
@@ -130,9 +192,11 @@ namespace Masonry
                     DestroyImmediate(child.gameObject);
             }
 
+            ClearBorders();
             bool had = built.Count > 0 || Layout != null;
             built.Clear();
             levels.Clear();
+            levelPieces.Clear();
             Layout = null;
             if (had)
                 Cleared?.Invoke(this);

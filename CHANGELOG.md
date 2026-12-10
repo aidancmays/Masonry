@@ -1,5 +1,15 @@
 # Changelog
 
+
+## [0.11.0] - 2026-12-10
+- Generated borders (`PieceSet.GeneratedBorders`, needs Grid Size): every bordered grid edge gets its
+  `BoundaryStyle` kit's segments (stretched to fit), gaps where sockets cross (gate posts, door frames), and every grid
+  corner the post for its shape (end, straight, corner, tee, cross) from the highest priority style meeting there, or a
+  `PieceSet.BorderJoins` post where two particular styles meet. Edges inside a compound piece are never bordered.
+  Pieces' own `Boundary` art is hidden unless the edge is marked Hand Art (then it is kept and skipped).
+- `BorderPlan` (pure plan, tested), `BorderBuilder`, `BorderOverrides` (game changes a style between two pieces and
+  what each socket leaves: gap, door, none), `LayoutBuilder.RebuildBorders`.
+
 ## [0.10.0] - 2026-12-05
 
 - `LayoutSettings.tagCapsInGrowth`: caps with a tag a rule still needs may be placed while the layout grows, so

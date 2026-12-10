@@ -34,6 +34,8 @@ namespace Masonry
         [Tooltip("The socket in this edge, if any. Found automatically when left empty.")]
         [SerializeField] Socket socket;
         [SerializeField] List<Variant> variants = new();
+        [Tooltip("With generated borders on: keep this edge's own art (chosen as before) and leave the edge out of the generated border. Off = this edge's art is never shown and the generated border is drawn instead.")]
+        [SerializeField] bool handArt;
 
         bool socketSearched;
 
@@ -44,6 +46,13 @@ namespace Masonry
         }
 
         public List<Variant> Variants => variants;
+
+        /// <summary>With generated borders: this edge keeps its own art and the generated border skips it.</summary>
+        public bool HandArt
+        {
+            get => handArt;
+            set => handArt = value;
+        }
 
         /// <summary>The socket in this edge: the assigned one, or one of the piece's sockets at this spot.</summary>
         public Socket Socket

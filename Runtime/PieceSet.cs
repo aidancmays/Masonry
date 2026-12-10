@@ -80,7 +80,20 @@ namespace Masonry
             public BoundaryStyle style;
         }
 
+        /// <summary>A post for the corner where two particular styles meet (a wall ending in a fence).</summary>
+        [Serializable]
+        public sealed class BorderJoin
+        {
+            public BoundaryStyle a;
+            public BoundaryStyle b;
+            [Tooltip("Stands where exactly these two styles meet, instead of the higher priority style's post.")]
+            public GameObject post;
+        }
+
         [SerializeField] LayoutSettings settings = LayoutSettings.Default;
+        [Tooltip("Draw borders from the boundary styles' kits along the grid (seamless corners and joins between styles), instead of each piece's own Boundary art. Needs Grid Size.")]
+        [SerializeField] bool generatedBorders;
+        [SerializeField] List<BorderJoin> borderJoins = new();
         [Tooltip("Boundary for meetings no rule covers. Empty = none.")]
         [SerializeField] BoundaryStyle defaultBoundary;
         [SerializeField] List<BoundaryRule> boundaryRules = new();
@@ -108,6 +121,24 @@ namespace Masonry
         public List<SpacingRuleEntry> SpacingRules => spacingRules;
         public DeadEndEntry DeadEnds => deadEnds ??= new DeadEndEntry();
         public List<BoundaryRule> BoundaryRules => boundaryRules;
+
+        /// <summary>Borders are drawn from the styles' kits along the grid (see <see cref="BorderBuilder"/>).</summary>
+        public bool GeneratedBorders
+        {
+            get => generatedBorders && gridSize > 0f;
+            set => generatedBorders = value;
+        }
+
+        public List<BorderJoin> BorderJoins => borderJoins;
+
+        /// <summary>The post for where exactly styles a and b meet, or null.</summary>
+        public GameObject JoinPost(BoundaryStyle a, BoundaryStyle b)
+        {
+            foreach (var j in borderJoins)
+                if (j != null && j.post != null && ((j.a == a && j.b == b) || (j.a == b && j.b == a)))
+                    return j.post;
+            return null;
+        }
 
         public BoundaryStyle DefaultBoundary
         {
