@@ -153,7 +153,9 @@ namespace Masonry
                     float gapEnd = Mathf.Clamp(at + half, start, end);
                     Fill(style, root, edge.a, dir, rotation, cursor, gapStart);
                     cursor = Mathf.Max(cursor, gapEnd);
-                    if (style.OpeningPost != null)
+                    // A door frame takes the place of the gate posts (they would stand in the door's swing).
+                    bool framed = kind == OpeningKind.Door && style.DoorFrame != null;
+                    if (style.OpeningPost != null && !framed)
                     {
                         Place(style.OpeningPost, root, edge.a + dir * gapStart, rotation, 1f);
                         Place(style.OpeningPost, root, edge.a + dir * gapEnd, rotation, 1f);
