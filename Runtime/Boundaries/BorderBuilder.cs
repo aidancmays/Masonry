@@ -166,8 +166,12 @@ namespace Masonry
             return root.gameObject;
         }
 
-        // The cells a piece covers: its bounds' footprint, in whole grid cells.
-        static void Cells(Transform parent, Piece piece, int index, float grid, List<BorderCell> cells)
+        /// <summary>
+        /// Adds the grid cells a piece covers (its bounds' footprint in whole cells, in <paramref name="parent"/>'s
+        /// space) to <paramref name="cells"/>, tagged with <paramref name="index"/>. With <see cref="BorderPlan.Compute"/>
+        /// this tells a game which pieces touch, and whether a border stands between them.
+        /// </summary>
+        public static void Cells(Transform parent, Piece piece, int index, float grid, List<BorderCell> cells)
         {
             var b = piece.Bounds;
             var t = piece.transform;
