@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.12.0] - 2026-12-11
+- `BorderOverrides.extraOpenings`: gaps at world positions where no socket is (a way punched through a wall between
+  two pieces).
+
 
 ## [0.11.0] - 2026-12-10
 - Generated borders (`PieceSet.GeneratedBorders`, needs Grid Size): every bordered grid edge gets its

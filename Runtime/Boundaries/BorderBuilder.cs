@@ -19,6 +19,12 @@ namespace Masonry
 
         /// <summary>What a socket leaves in the border. Null result = the default (joined: a gap, else none).</summary>
         public Func<Socket, OpeningKind?> opening;
+
+        /// <summary>
+        /// More gaps where no socket is (world positions on a grid edge): a way punched through a wall between two
+        /// pieces. Each opens the edge it sits on like a socket would.
+        /// </summary>
+        public List<(Vector3 position, OpeningKind kind)> extraOpenings;
     }
 
     /// <summary>
@@ -70,6 +76,10 @@ namespace Masonry
                     sockets.Add(new BorderSocket(p, parent.InverseTransformPoint(socket.transform.position), kind));
                 }
             }
+
+            if (overrides?.extraOpenings != null)
+                foreach (var (position, kind) in overrides.extraOpenings)
+                    sockets.Add(new BorderSocket(-1, parent.InverseTransformPoint(position), kind));
 
             var hands = new List<Vector3>();
             foreach (var piece in pieces)
