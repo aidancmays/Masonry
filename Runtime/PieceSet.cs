@@ -244,6 +244,8 @@ namespace Masonry
                 layoutSettings.maxPieces = Mathf.Max(overrides.maxPieces, layoutSettings.minPieces);
             if (overrides != null && overrides.depthBias >= 0f)
                 layoutSettings.depthBias = overrides.depthBias;
+            if (overrides != null && overrides.loops >= 0)
+                layoutSettings.loops = overrides.loops;
             if (overrides != null && overrides.attempts > 0)
                 layoutSettings.attempts = overrides.attempts;
 

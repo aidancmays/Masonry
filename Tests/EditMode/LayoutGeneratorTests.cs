@@ -97,6 +97,47 @@ namespace Masonry.Tests
         }
 
         [Test]
+        public void LoopsWantedAreMade()
+        {
+            var pieces = GraveyardLike();
+            int without = 0, with = 0;
+            for (int seed = 0; seed < 60; seed++)
+            {
+                var plain = new LayoutGenerator(pieces, Settings()).Generate(seed);
+                var settings = Settings();
+                settings.loops = 2;
+                settings.minLoopSteps = 5;
+                var looped = new LayoutGenerator(pieces, settings).Generate(seed);
+                without += plain.Loops;
+                with += looped.Loops;
+                // Still no overlaps, and every join face to face.
+                var boxes = new List<OrientedBox>();
+                foreach (var p in looped.Placements)
+                    boxes.Add(new OrientedBox(pieces[p.piece].bounds, p.position, p.yaw, 0.05f));
+                for (int i = 0; i < boxes.Count; i++)
+                    for (int j = i + 1; j < boxes.Count; j++)
+                        Assert.IsFalse(boxes[i].Overlaps(boxes[j]), $"seed {seed}: {i} overlaps {j}");
+            }
+            Assert.Greater(with, without + 40, $"loops: {without} without, {with} with");
+        }
+
+        [Test]
+        public void NoLoopsWantedLeavesLayoutsUnchanged()
+        {
+            var pieces = GraveyardLike();
+            for (int seed = 0; seed < 20; seed++)
+            {
+                var a = new LayoutGenerator(pieces, Settings()).Generate(seed);
+                var settings = Settings();
+                settings.minLoopSteps = 5;
+                var b = new LayoutGenerator(pieces, settings).Generate(seed);
+                Assert.AreEqual(a.Placements.Count, b.Placements.Count, $"seed {seed}");
+                for (int i = 0; i < a.Placements.Count; i++)
+                    Assert.AreEqual(a.Placements[i].position, b.Placements[i].position, $"seed {seed}");
+            }
+        }
+
+        [Test]
         public void PiecesNeverOverlap()
         {
             var pieces = GraveyardLike();

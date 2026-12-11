@@ -37,6 +37,7 @@ namespace Masonry
         int[] counts;
         int[] tagCounts;
         int grown;
+        int loopsMade;
         readonly List<OrientedBox> boxes = new();
         readonly List<List<int>> neighbours = new();
         readonly List<SocketRef> open = new();
@@ -142,6 +143,7 @@ namespace Masonry
             counts = new int[pieces.Count];
             tagCounts = new int[tagRules.Length];
             grown = 0;
+            loopsMade = 0;
             boxes.Clear();
             neighbours.Clear();
             open.Clear();
@@ -198,8 +200,10 @@ namespace Masonry
                     stuck.Add(socket);
             }
 
+            CloseLoops();
             Cap();
 
+            layout.Loops = loopsMade;
             layout.OpenSockets.AddRange(open);
             FindDeadEnds();
             layout.Valid = grown >= min && Deficit(layout) == 0;
@@ -394,6 +398,166 @@ namespace Masonry
             return true;
         }
 
+        // ---- Loops --------------------------------------------------------------------------------------------
+
+        const int MaxBridge = 4; // pieces in one loop-closing run
+        const int BridgeBranching = 4; // options followed at each step, nearest the target first
+
+        // Adds runs of normal pieces from one open socket to another that is near in space but far along the layout,
+        // until enough loops are made. Extra pieces past the budget, a few per loop at most.
+        void CloseLoops()
+        {
+            int wanted = settings.loops;
+            if (wanted <= 0)
+                return;
+            int minSteps = Mathf.Max(3, settings.minLoopSteps);
+            float span = 0f;
+            foreach (var d in pieces)
+                if (d.role == PieceRole.Normal)
+                    span = Mathf.Max(span, Mathf.Max(d.bounds.size.x, d.bounds.size.z));
+            int tries = 0;
+            while (loopsMade < wanted && tries++ < wanted * 4)
+            {
+                // Pairs of open sockets: close enough for a short run, far enough round to be a real loop.
+                var pairs = new List<(SocketRef a, SocketRef b, float score)>();
+                for (int i = 0; i < open.Count; i++)
+                {
+                    var steps = Steps(open[i].placement);
+                    GetSocketPose(layout.Placements[open[i].placement], open[i].socket, out var pa, out _);
+                    for (int k = 0; k < open.Count; k++)
+                    {
+                        if (k == i)
+                            continue;
+                        int other = open[k].placement;
+                        if (other == open[i].placement || steps[other] < 0 || steps[other] + 2 < minSteps)
+                            continue;
+                        GetSocketPose(layout.Placements[other], open[k].socket, out var pb, out _);
+                        float gap = Vector3.Distance(pa, pb);
+                        if (gap > span * MaxBridge)
+                            continue;
+                        pairs.Add((open[i], open[k], gap - steps[other] * 0.5f * span + rng.Value()));
+                    }
+                }
+                pairs.Sort((x, y) => x.score.CompareTo(y.score));
+                bool made = false;
+                for (int i = 0; i < pairs.Count && i < 24 && !made; i++)
+                    made = Bridge(pairs[i].a, pairs[i].b);
+                if (!made)
+                    break;
+            }
+        }
+
+        readonly List<(int piece, int via, int exit, Vector3 position, float yaw, OrientedBox box)> chain = new();
+
+        // A run of up to MaxBridge normal pieces from `from` whose last piece's socket meets `to`; placed if found.
+        bool Bridge(SocketRef from, SocketRef to)
+        {
+            var target = layout.Placements[to.placement];
+            GetSocketPose(target, to.socket, out var targetPosition, out var targetYaw);
+            int targetType = pieces[target.piece].sockets[to.socket].type;
+            var start = layout.Placements[from.placement];
+            GetSocketPose(start, from.socket, out var position, out var yaw);
+            chain.Clear();
+            if (!Extend(pieces[start.piece].sockets[from.socket].type, position, yaw, start.depth + 1, from.placement,
+                    targetPosition, targetYaw, targetType))
+                return false;
+            // Place the run, each piece through the last one's exit socket.
+            var via = from;
+            for (int i = 0; i < chain.Count; i++)
+            {
+                var c = chain[i];
+                int index = layout.Placements.Count;
+                if (!open.Contains(via))
+                    return true; // something joined on the way; what was placed stays
+                Place(c.piece, c.position, c.yaw, start.depth + 1 + i, via, c.via, c.box);
+                via = new SocketRef(index, c.exit);
+            }
+            return true;
+        }
+
+        bool Extend(int type, Vector3 socketPosition, float socketYaw, int depth, int parent, Vector3 targetPosition,
+            float targetYaw, int targetType)
+        {
+            float maxSqr = settings.joinDistance * settings.joinDistance;
+            var options = new List<(int piece, int via, int exit, Vector3 position, float yaw, OrientedBox box, float distance)>();
+            foreach (var (p, j) in Options(type, depth, parent))
+            {
+                var d = pieces[p];
+                int already = 0;
+                foreach (var c in chain)
+                    if (c.piece == p)
+                        already++;
+                if (d.maxCount > 0 && counts[p] + already >= d.maxCount)
+                    continue;
+                Pose(socketPosition, socketYaw, d, j, out var position, out float yaw);
+                var box = new OrientedBox(d.bounds, position, yaw, settings.overlapTolerance);
+                if (Collides(box))
+                    continue;
+                bool hits = false;
+                foreach (var c in chain)
+                    hits |= box.Overlaps(c.box);
+                if (hits)
+                    continue;
+                var placement = new Placement(p, position, yaw, depth);
+                for (int k = 0; k < d.sockets.Length; k++)
+                {
+                    if (k == j)
+                        continue;
+                    GetSocketPose(placement, k, out var exitPosition, out var exitYaw);
+                    float sqr = (exitPosition - targetPosition).sqrMagnitude;
+                    if (sqr <= maxSqr && Mathf.Abs(Mathf.DeltaAngle(exitYaw, targetYaw + 180f)) <= FacingToleranceDegrees
+                        && compatible(d.sockets[k].type, targetType))
+                    {
+                        chain.Add((p, j, k, position, yaw, box));
+                        return true;
+                    }
+                    options.Add((p, j, k, position, yaw, box, sqr));
+                }
+            }
+            if (chain.Count + 1 >= MaxBridge)
+                return false;
+            options.Sort((x, y) => x.distance.CompareTo(y.distance));
+            for (int i = 0; i < options.Count && i < BridgeBranching; i++)
+            {
+                var o = options[i];
+                var placement = new Placement(o.piece, o.position, o.yaw, depth);
+                GetSocketPose(placement, o.exit, out var exitPosition, out var exitYaw);
+                chain.Add((o.piece, o.via, o.exit, o.position, o.yaw, o.box));
+                if (Extend(pieces[o.piece].sockets[o.exit].type, exitPosition, exitYaw, depth + 1, parent, targetPosition,
+                        targetYaw, targetType))
+                    return true;
+                chain.RemoveAt(chain.Count - 1);
+            }
+            return false;
+        }
+
+        // Normal pieces that may join a socket of this type here, each with each of its sockets that could, shuffled.
+        List<(int piece, int socket)> Options(int type, int depth, int parent)
+        {
+            var list = new List<(int, int)>();
+            for (int p = 0; p < pieces.Count; p++)
+            {
+                var d = pieces[p];
+                if (d.role != PieceRole.Normal || Weight(p) <= 0f || !Allowed(p, depth, parent))
+                    continue;
+                for (int j = 0; j < d.sockets.Length; j++)
+                    if (compatible(type, d.sockets[j].type))
+                        list.Add((p, j));
+            }
+            for (int i = list.Count - 1; i > 0; i--)
+            {
+                int r = rng.Range(0, i + 1);
+                (list[i], list[r]) = (list[r], list[i]);
+            }
+            return list;
+        }
+
+        static void Pose(Vector3 targetPosition, float targetYaw, PieceDefinition d, int socket, out Vector3 position, out float yaw)
+        {
+            yaw = SnapYaw(targetYaw + 180f - d.sockets[socket].yaw);
+            position = Snap(targetPosition - Quaternion.Euler(0f, yaw, 0f) * d.sockets[socket].position);
+        }
+
         // ---- Dead ends ----------------------------------------------------------------------------------------
 
         // Pieces in the corridor through `node`, walking away from `from`, up to a junction or a start piece.
@@ -467,6 +631,9 @@ namespace Masonry
             layout.Connections.Add(new Connection(existing, added));
             open.Remove(existing);
             stuck.Remove(existing);
+            // The new piece already joined something else: this join closes a loop.
+            if (neighbours[added.placement].Count > 0 && !neighbours[added.placement].Contains(existing.placement))
+                loopsMade++;
             if (!neighbours[existing.placement].Contains(added.placement))
             {
                 neighbours[existing.placement].Add(added.placement);

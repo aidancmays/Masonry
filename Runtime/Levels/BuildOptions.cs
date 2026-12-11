@@ -24,6 +24,8 @@ namespace Masonry
 
         [Tooltip("Depth bias for the first level (see LayoutSettings). Negative = the set's own.")]
         [Range(-1f, 1f)] public float depthBias = -1f;
+        [Tooltip("Loops wanted on the first level (see LayoutSettings). Negative = the set's own.")]
+        [Min(-1)] public int loops = -1;
         [Tooltip("Tries for the first level. 0 = the set's own.")]
         [Min(0)] public int attempts;
 

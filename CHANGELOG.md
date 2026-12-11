@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.13.0] - 2026-12-11
+- Loops: `LayoutSettings.loops` (wanted) and `minLoopSteps`. After growth, short runs of normal pieces (up to 4) join an
+  open socket to another that is near in space but far along the layout. `Layout.Loops` counts every join that closed a
+  loop. `BuildOptions.loops` overrides the first level's (-1 = the set's). 0 loops = layouts unchanged.
+
 ## [0.12.0] - 2026-12-11
 - `BorderOverrides.extraOpenings`: gaps at world positions where no socket is (a way punched through a wall between
   two pieces).

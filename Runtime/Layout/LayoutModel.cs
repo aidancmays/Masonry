@@ -54,6 +54,10 @@ namespace Masonry
         [Range(0f, 1f)] public float depthBias;
         [Tooltip("Caps with a tag that a tag rule still needs (a dead-end objective room) may be placed while the layout grows, competing with normal pieces by weight. Off: caps only close what is left open at the end, when tag counts are usually already met, so tagged caps rarely appear.")]
         public bool tagCapsInGrowth;
+        [Tooltip("Loops wanted: once the layout has grown, pieces are added where they join two open ends that are far apart along the layout, so there is more than one way between places. Loops that happen anyway count.")]
+        [Min(0)] public int loops;
+        [Tooltip("Shortest loop that counts, in pieces around it. Short loops (a square of four pieces) barely give a second way anywhere.")]
+        [Min(3)] public int minLoopSteps;
 
         public static LayoutSettings Default => new()
         {
@@ -62,6 +66,7 @@ namespace Masonry
             attempts = 25,
             overlapTolerance = 0.05f,
             joinDistance = 0.05f,
+            minLoopSteps = 5,
         };
     }
 
@@ -239,6 +244,9 @@ namespace Masonry
 
         /// <summary>Every dead end (start pieces left out), with how long its corridor is.</summary>
         public List<DeadEnd> DeadEnds { get; } = new();
+
+        /// <summary>Joins that closed a loop (two pieces already connected some other way), of any length.</summary>
+        public int Loops { get; internal set; }
 
         /// <summary>Long dead ends that break the dead-end rule (0 in a valid layout).</summary>
         public int DeadEndViolations { get; internal set; }
