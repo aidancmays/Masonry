@@ -282,8 +282,12 @@ namespace Masonry
                 used.Add(e);
             }
 
+            int hub = overrides != null && overrides.hubTag != null ? TagId(overrides.hubTag) : -1;
             tags = tagList;
-            return new LayoutGenerator(definitions, layoutSettings, (a, b) => SocketType.CanJoin(types[a], types[b]), rules, spacing, deadEndRule);
+            return new LayoutGenerator(definitions, layoutSettings, (a, b) => SocketType.CanJoin(types[a], types[b]), rules, spacing, deadEndRule)
+            {
+                HubTag = hub,
+            };
         }
     }
 }

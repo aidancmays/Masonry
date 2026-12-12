@@ -38,6 +38,12 @@ namespace Masonry
         int[] tagCounts;
         int grown;
         int loopsMade;
+
+        /// <summary>
+        /// Tag of the layout's hub: the piece carrying it nearest the start is put on a loop of at least
+        /// <see cref="LayoutSettings.minLoopSteps"/> pieces where a short run of pieces can close one. -1 = no hub.
+        /// </summary>
+        public int HubTag { get; set; } = -1;
         readonly List<OrientedBox> boxes = new();
         readonly List<List<int>> neighbours = new();
         readonly List<SocketRef> open = new();
@@ -203,6 +209,8 @@ namespace Masonry
             // A layout still short of pieces won't meet its rules: no point in the search for loops.
             if (grown >= min && Owed() == 0)
             {
+                if (HubTag >= 0)
+                    LoopHub();
                 CloseLoops();
                 if (settings.joinParts)
                     JoinParts();
@@ -408,6 +416,89 @@ namespace Masonry
 
         const int MaxBridge = 4; // pieces in one loop-closing run
         const int BridgeBranching = 4; // options followed at each step, nearest the target first
+
+        const int LongestHubLoop = 16; // longer ones no longer feel like a way back round
+
+        // Puts the hub on a real loop, unless it is on one: joins two open sockets whose shortest way to each other
+        // goes through it, by a run that may be longer than other loops get.
+        void LoopHub()
+        {
+            int hub = Hub();
+            int minSteps = Mathf.Max(3, settings.minLoopSteps);
+            if (hub < 0 || LoopThrough(hub) >= minSteps)
+                return;
+            float span = 0f;
+            foreach (var d in pieces)
+                if (d.role == PieceRole.Normal)
+                    span = Mathf.Max(span, Mathf.Max(d.bounds.size.x, d.bounds.size.z));
+            var fromHub = Steps(hub);
+            var pairs = new List<(SocketRef a, SocketRef b, float gap)>();
+            for (int i = 0; i < open.Count; i++)
+            {
+                int at = open[i].placement;
+                if (fromHub[at] < 0)
+                    continue;
+                var steps = Steps(at);
+                GetSocketPose(layout.Placements[at], open[i].socket, out var pa, out _);
+                for (int k = i + 1; k < open.Count; k++)
+                {
+                    int other = open[k].placement;
+                    if (other == at || steps[other] < 0 || steps[other] != fromHub[at] + fromHub[other]
+                        || steps[other] + 2 < minSteps || steps[other] + 2 > LongestHubLoop)
+                        continue;
+                    GetSocketPose(layout.Placements[other], open[k].socket, out var pb, out _);
+                    float gap = Vector3.Distance(pa, pb);
+                    if (gap <= span * MaxPartBridge)
+                        pairs.Add((open[i], open[k], gap));
+                }
+            }
+            // A stable order: equal gaps are common on a grid.
+            var order = new List<int>(pairs.Count);
+            for (int i = 0; i < pairs.Count; i++)
+                order.Add(i);
+            order.Sort((x, y) => pairs[x].gap != pairs[y].gap ? pairs[x].gap.CompareTo(pairs[y].gap) : x.CompareTo(y));
+            for (int i = 0; i < order.Count && i < PartTries; i++)
+            {
+                var (a, b, _) = pairs[order[i]];
+                // A run that met something else on its way used these up.
+                if (!open.Contains(a) || !open.Contains(b))
+                    continue;
+                maxBridge = MaxPartBridge;
+                reach = span;
+                searchLeft = PartSearch;
+                bool made = Bridge(a, b);
+                maxBridge = MaxBridge;
+                reach = 0f;
+                if (made && LoopThrough(hub) >= minSteps)
+                    return;
+            }
+        }
+
+        // The tagged piece nearest the start, or -1.
+        int Hub()
+        {
+            int hub = -1;
+            for (int i = 0; i < layout.Placements.Count; i++)
+                if (pieces[layout.Placements[i].piece].HasTag(HubTag)
+                    && (hub < 0 || layout.Placements[i].depth < layout.Placements[hub].depth))
+                    hub = i;
+            return hub;
+        }
+
+        // Pieces round the longest of the loops through a piece, each taken the short way between two of its
+        // neighbours; 0 when it is on none.
+        int LoopThrough(int at)
+        {
+            int longest = 0;
+            foreach (int from in neighbours[at])
+            {
+                var steps = Steps(from, without: at);
+                foreach (int to in neighbours[at])
+                    if (to != from && steps[to] > 0)
+                        longest = Mathf.Max(longest, steps[to] + 2);
+            }
+            return longest;
+        }
 
         // Adds runs of normal pieces from one open socket to another that is near in space but far along the layout,
         // until enough loops are made. Extra pieces past the budget, a few per loop at most.
@@ -678,7 +769,7 @@ namespace Masonry
             layout.DeadEndViolations = violations;
         }
 
-        int[] Steps(int source)
+        int[] Steps(int source, int without = -1)
         {
             var steps = new int[layout.Placements.Count];
             for (int i = 0; i < steps.Length; i++)
@@ -691,7 +782,7 @@ namespace Masonry
                 int at = frontier.Dequeue();
                 foreach (int n in neighbours[at])
                 {
-                    if (steps[n] >= 0)
+                    if (steps[n] >= 0 || n == without)
                         continue;
                     steps[n] = steps[at] + 1;
                     frontier.Enqueue(n);

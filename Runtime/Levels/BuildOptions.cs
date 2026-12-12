@@ -26,6 +26,8 @@ namespace Masonry
         [Range(-1f, 1f)] public float depthBias = -1f;
         [Tooltip("Loops wanted on the first level (see LayoutSettings). Negative = the set's own.")]
         [Min(-1)] public int loops = -1;
+        [Tooltip("On the first level, the piece with this tag nearest the start is put on a real loop (minLoopSteps pieces round or more), so players come back to it by another way than they left. Empty = loops go anywhere.")]
+        public PieceTag hubTag;
         [Tooltip("Tries for the first level. 0 = the set's own.")]
         [Min(0)] public int attempts;
 

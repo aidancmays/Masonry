@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.16.0] - 2026-12-12
+- `BuildOptions.hubTag` (`LayoutGenerator.HubTag`): the piece with this tag nearest the start is put on a loop of at
+  least `minLoopSteps` pieces, by a run of up to 7 more where one fits. None set = layouts unchanged.
+
 ## [0.15.0] - 2026-12-12
 - Piece Set entries: `maxDepth`, most steps from the start piece (0 = no limit), to keep a piece near the entrance.
 

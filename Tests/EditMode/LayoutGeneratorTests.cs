@@ -122,6 +122,74 @@ namespace Masonry.Tests
         }
 
         [Test]
+        public void TheHubIsPutOnALoop()
+        {
+            var pieces = GraveyardLike();
+            pieces.Find(p => p.name == "Cross").tags = new[] { 7 };
+            int without = 0, with = 0, hubs = 0;
+            for (int seed = 0; seed < 60; seed++)
+            {
+                var settings = Settings();
+                settings.minLoopSteps = 5;
+                var plain = new LayoutGenerator(pieces, settings).Generate(seed);
+                var looped = new LayoutGenerator(pieces, settings) { HubTag = 7 }.Generate(seed);
+                int before = HubLoop(pieces, plain), after = HubLoop(pieces, looped);
+                if (before < 0 || after < 0)
+                    continue;
+                hubs++;
+                without += before >= 5 ? 1 : 0;
+                with += after >= 5 ? 1 : 0;
+                var boxes = new List<OrientedBox>();
+                foreach (var p in looped.Placements)
+                    boxes.Add(new OrientedBox(pieces[p.piece].bounds, p.position, p.yaw, 0.05f));
+                for (int i = 0; i < boxes.Count; i++)
+                    for (int j = i + 1; j < boxes.Count; j++)
+                        Assert.IsFalse(boxes[i].Overlaps(boxes[j]), $"seed {seed}: {i} overlaps {j}");
+            }
+            Assert.Greater(with, without + hubs / 4, $"of {hubs} hubs: {without} on a loop without, {with} with");
+        }
+
+        // Pieces round the longest short-way loop through the shallowest piece tagged 7; -1 without one.
+        static int HubLoop(List<PieceDefinition> pieces, Layout layout)
+        {
+            int hub = -1;
+            for (int i = 0; i < layout.Placements.Count; i++)
+                if (pieces[layout.Placements[i].piece].HasTag(7) && (hub < 0 || layout.Placements[i].depth < layout.Placements[hub].depth))
+                    hub = i;
+            if (hub < 0)
+                return -1;
+            var next = new List<int>[layout.Placements.Count];
+            for (int i = 0; i < next.Length; i++)
+                next[i] = new List<int>();
+            foreach (var c in layout.Connections)
+            {
+                next[c.a.placement].Add(c.b.placement);
+                next[c.b.placement].Add(c.a.placement);
+            }
+            int longest = 0;
+            foreach (int from in next[hub])
+            {
+                var steps = new Dictionary<int, int> { [from] = 0 };
+                var queue = new Queue<int>();
+                queue.Enqueue(from);
+                while (queue.Count > 0)
+                {
+                    int at = queue.Dequeue();
+                    foreach (int n in next[at])
+                        if (n != hub && !steps.ContainsKey(n))
+                        {
+                            steps[n] = steps[at] + 1;
+                            queue.Enqueue(n);
+                        }
+                }
+                foreach (int to in next[hub])
+                    if (to != from && steps.TryGetValue(to, out int s))
+                        longest = Mathf.Max(longest, s + 2);
+            }
+            return longest;
+        }
+
+        [Test]
         public void NoLoopsWantedLeavesLayoutsUnchanged()
         {
             var pieces = GraveyardLike();
