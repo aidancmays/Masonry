@@ -60,13 +60,21 @@ namespace Masonry
         /// <summary>Like <see cref="Build(int)"/>, with flags, link depth and the first level's overrides.</summary>
         public Layout Build(int seed, BuildOptions options) => Build(seed, options, preview: false);
 
+        /// <summary>
+        /// Like <see cref="Build(int, BuildOptions)"/>, but looks at the plan first (every level's layout, nothing placed
+        /// yet): when <paramref name="accept"/> turns it down, whatever stood before is cleared, nothing is built and this
+        /// returns false. Far cheaper than building a layout only to throw it away.
+        /// </summary>
+        public bool TryBuild(int seed, BuildOptions options, Func<IReadOnlyList<LevelLayout>, bool> accept) =>
+            Build(seed, options, preview: false, accept) != null;
+
         /// <summary>Like <see cref="Build(int)"/>, but the pieces are never saved with the scene. Used by the editor.</summary>
         public Layout BuildPreview(int seed, IEnumerable<string> flags = null) => Build(seed, new BuildOptions(flags), preview: true);
 
         /// <summary>Preview with full build options.</summary>
         public Layout BuildPreview(int seed, BuildOptions options) => Build(seed, options, preview: true);
 
-        Layout Build(int seed, BuildOptions options, bool preview)
+        Layout Build(int seed, BuildOptions options, bool preview, Func<IReadOnlyList<LevelLayout>, bool> accept = null)
         {
             options ??= new BuildOptions();
             Clear();
@@ -79,6 +87,11 @@ namespace Masonry
             builtAsPreview = preview;
             Flags = Masonry.Flags.With(options.flags, null);
             levels.AddRange(LevelPlan.Generate(pieceSet, seed, options));
+            if (accept != null && !accept(levels))
+            {
+                levels.Clear();
+                return null;
+            }
             for (int l = 0; l < levels.Count; l++)
             {
                 var level = levels[l];
@@ -110,6 +123,12 @@ namespace Masonry
                     var b = pieces[c.b.placement].Sockets[c.b.socket];
                     a.SetJoined(b);
                     b.SetJoined(a);
+                }
+                foreach (int join in layout.PartJoins)
+                {
+                    var c = layout.Connections[join];
+                    pieces[c.a.placement].Sockets[c.a.socket].JoinsParts = true;
+                    pieces[c.b.placement].Sockets[c.b.socket].JoinsParts = true;
                 }
 
                 BoundaryResolver.Resolve(pieces, level.Set);

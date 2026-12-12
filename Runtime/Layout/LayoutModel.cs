@@ -58,6 +58,8 @@ namespace Masonry
         [Min(0)] public int loops;
         [Tooltip("Shortest loop that counts, in pieces around it. Short loops (a square of four pieces) barely give a second way anywhere.")]
         [Min(3)] public int minLoopSteps;
+        [Tooltip("A level entered in several places grows a separate part from each. On: parts that never met are joined by a short run of extra pieces where one fits. The joint that closes the run is marked (Socket.JoinsParts), so a game can put something there.")]
+        public bool joinParts;
 
         public static LayoutSettings Default => new()
         {
@@ -239,6 +241,8 @@ namespace Masonry
 
         public List<Placement> Placements { get; } = new();
         public List<Connection> Connections { get; } = new();
+        /// <summary>Connections (by index) made to join parts grown from different starts (<see cref="LayoutSettings.joinParts"/>).</summary>
+        public List<int> PartJoins { get; } = new();
         /// <summary>Sockets still unconnected after capping.</summary>
         public List<SocketRef> OpenSockets { get; } = new();
 

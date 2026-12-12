@@ -202,7 +202,11 @@ namespace Masonry
 
             // A layout still short of pieces won't meet its rules: no point in the search for loops.
             if (grown >= min && Owed() == 0)
+            {
                 CloseLoops();
+                if (settings.joinParts)
+                    JoinParts();
+            }
             Cap();
 
             layout.Loops = loopsMade;
@@ -367,7 +371,7 @@ namespace Masonry
                     continue;
                 var me = new SocketRef(index, j);
                 int match = FindJoin(placement, j);
-                if (match >= 0 && JoinKeepsSpacing(open[match].placement, index))
+                if (match >= 0 && !PartsJoined && JoinKeepsSpacing(open[match].placement, index))
                     Join(open[match], me);
                 else
                     open.Add(me);
@@ -449,6 +453,70 @@ namespace Masonry
             }
         }
 
+        const int MaxPartBridge = 7; // pieces in one run between two parts
+        const int PartTries = 30; // pairs of sockets tried for each join
+        const int PartSearch = 250; // steps a search for one run may take
+
+        // Parts grown from different starts that never met: joined, nearest open sockets first, until they all are or
+        // no run fits. After the loops, so each join is the only way across.
+        void JoinParts()
+        {
+            float span = 0f;
+            foreach (var d in pieces)
+                if (d.role == PieceRole.Normal)
+                    span = Mathf.Max(span, Mathf.Max(d.bounds.size.x, d.bounds.size.z));
+            for (int guard = 0; guard < 8; guard++)
+            {
+                var pairs = new List<(SocketRef a, SocketRef b, float gap)>();
+                for (int i = 0; i < open.Count; i++)
+                {
+                    var steps = Steps(open[i].placement);
+                    GetSocketPose(layout.Placements[open[i].placement], open[i].socket, out var pa, out _);
+                    for (int k = i + 1; k < open.Count; k++)
+                    {
+                        if (steps[open[k].placement] >= 0)
+                            continue;
+                        GetSocketPose(layout.Placements[open[k].placement], open[k].socket, out var pb, out _);
+                        float gap = Vector3.Distance(pa, pb);
+                        if (gap <= span * MaxPartBridge)
+                            pairs.Add((open[i], open[k], gap));
+                    }
+                }
+                if (pairs.Count == 0)
+                    return;
+                // A stable order: equal gaps are common on a grid.
+                var order = new List<int>(pairs.Count);
+                for (int i = 0; i < pairs.Count; i++)
+                    order.Add(i);
+                order.Sort((x, y) => pairs[x].gap != pairs[y].gap ? pairs[x].gap.CompareTo(pairs[y].gap) : x.CompareTo(y));
+                bool made = false;
+                for (int i = 0; i < order.Count && i < PartTries && !made; i++)
+                {
+                    var (a, b, _) = pairs[order[i]];
+                    maxBridge = MaxPartBridge;
+                    reach = span;
+                    searchLeft = PartSearch;
+                    joiningParts = true;
+                    joinsBefore = layout.PartJoins.Count;
+                    made = Bridge(a, b);
+                    joiningParts = false;
+                    maxBridge = MaxBridge;
+                    reach = 0f;
+                }
+                if (!made)
+                    return;
+            }
+        }
+
+        int maxBridge = MaxBridge;
+        float reach; // > 0: give up on a run too far from its target for the pieces it has left
+        int searchLeft; // steps left in a search with a reach
+        bool joiningParts;
+        int joinsBefore;
+
+        // The run being placed has met the other part: nothing more joins it there, so that one joint is the way across.
+        bool PartsJoined => joiningParts && layout.PartJoins.Count > joinsBefore;
+
         readonly List<(int piece, int via, int exit, Vector3 position, float yaw, OrientedBox box)> chain = new();
 
         // A run of up to MaxBridge normal pieces from `from` whose last piece's socket meets `to`; placed if found.
@@ -469,7 +537,7 @@ namespace Masonry
             {
                 var c = chain[i];
                 int index = layout.Placements.Count;
-                if (!open.Contains(via))
+                if (PartsJoined || !open.Contains(via))
                     return true; // something joined on the way; what was placed stays
                 Place(c.piece, c.position, c.yaw, start.depth + 1 + i, via, c.via, c.box);
                 via = new SocketRef(index, c.exit);
@@ -480,6 +548,8 @@ namespace Masonry
         bool Extend(int type, Vector3 socketPosition, float socketYaw, int depth, int parent, Vector3 targetPosition,
             float targetYaw, int targetType)
         {
+            if (reach > 0f && searchLeft-- <= 0)
+                return false;
             float maxSqr = settings.joinDistance * settings.joinDistance;
             var options = new List<(int piece, int via, int exit, Vector3 position, float yaw, OrientedBox box, float distance)>();
             foreach (var (p, j) in Options(type, depth, parent))
@@ -516,12 +586,14 @@ namespace Masonry
                     options.Add((p, j, k, position, yaw, box, sqr));
                 }
             }
-            if (chain.Count + 1 >= MaxBridge)
+            if (chain.Count + 1 >= maxBridge)
                 return false;
             options.Sort((x, y) => x.distance.CompareTo(y.distance));
             for (int i = 0; i < options.Count && i < BridgeBranching; i++)
             {
                 var o = options[i];
+                if (reach > 0f && Mathf.Sqrt(o.distance) > reach * (maxBridge - chain.Count - 1) + settings.joinDistance)
+                    continue;
                 var placement = new Placement(o.piece, o.position, o.yaw, depth);
                 GetSocketPose(placement, o.exit, out var exitPosition, out var exitYaw);
                 chain.Add((o.piece, o.via, o.exit, o.position, o.yaw, o.box));
@@ -630,6 +702,8 @@ namespace Masonry
 
         void Join(SocketRef existing, SocketRef added)
         {
+            if (joiningParts && neighbours[added.placement].Count > 0 && Steps(added.placement)[existing.placement] < 0)
+                layout.PartJoins.Add(layout.Connections.Count);
             layout.Connections.Add(new Connection(existing, added));
             open.Remove(existing);
             stuck.Remove(existing);

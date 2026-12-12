@@ -68,6 +68,104 @@ namespace Masonry.Tests
                 Assert.AreEqual(a.Placements[i].position, b.Placements[i].position);
         }
 
+        [Test]
+        public void PartsThatNeverMetAreJoinedThroughOneJoint()
+        {
+            var pieces = new List<PieceDefinition>
+            {
+                Cell("Stair Foot", PieceRole.Arrival, North),
+                Cell("Corridor", PieceRole.Normal, North, South),
+                Cell("Corner", PieceRole.Normal, South, East),
+                Cell("Junction", PieceRole.Normal, North, South, East, West),
+            };
+            var starts = new[] { new LayoutStart(Vector3.zero, 0f), new LayoutStart(new Vector3(40f, 0f, 20f), 180f) };
+            int possible = 0, joined = 0;
+            for (int seed = 0; seed < 60; seed++)
+            {
+                var apart = new LayoutGenerator(pieces, Settings).Generate(seed, starts);
+                if (Parts(apart, -1) == 1)
+                    continue;
+                bool route = RouteBetweenParts(apart, pieces) <= 7;
+                if (route)
+                    possible++;
+                var settings = Settings;
+                settings.joinParts = true;
+                var layout = new LayoutGenerator(pieces, settings).Generate(seed, starts);
+                if (layout.PartJoins.Count == 0)
+                    continue;
+                Assert.IsTrue(route, $"seed {seed}: joined where no run fits");
+                joined++;
+                Assert.AreEqual(1, layout.PartJoins.Count, $"seed {seed}");
+                Assert.AreEqual(1, Parts(layout, -1), $"seed {seed}: one level");
+                Assert.AreEqual(2, Parts(layout, layout.PartJoins[0]), $"seed {seed}: the join is the only way across");
+                for (int i = 0; i < layout.Placements.Count; i++)
+                    for (int j = i + 1; j < layout.Placements.Count; j++)
+                        Assert.Greater((layout.Placements[i].position - layout.Placements[j].position).magnitude, 9f, $"seed {seed}");
+            }
+            // The search is bounded, so it may miss a winding run; many layouts are boxed in and have none to find.
+            Assert.Greater(possible, 20);
+            Assert.GreaterOrEqual(joined, possible * 3 / 4, $"{joined} joined of {possible} that could be");
+        }
+
+        // Fewest 10 m cells that would join the first start's part to another, by exact search (int.MaxValue: none).
+        static int RouteBetweenParts(Layout layout, List<PieceDefinition> pieces)
+        {
+            Vector2Int CellAt(Vector3 p) => new(Mathf.RoundToInt(p.x / 10f), Mathf.RoundToInt(p.z / 10f));
+            var taken = new HashSet<Vector2Int>();
+            foreach (var p in layout.Placements)
+                taken.Add(CellAt(p.position));
+            var home = new HashSet<int> { 0 };
+            for (int pass = 0; pass < layout.Placements.Count; pass++)
+                foreach (var c in layout.Connections)
+                    if (home.Contains(c.a.placement) || home.Contains(c.b.placement))
+                    {
+                        home.Add(c.a.placement);
+                        home.Add(c.b.placement);
+                    }
+            var steps = new Dictionary<Vector2Int, int>();
+            var queue = new Queue<Vector2Int>();
+            var goals = new HashSet<Vector2Int>();
+            foreach (var open in layout.OpenSockets)
+            {
+                var p = layout.Placements[open.placement];
+                float yaw = p.yaw + pieces[p.piece].sockets[open.socket].yaw;
+                var cell = CellAt(p.position + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, 0f, 10f));
+                if (taken.Contains(cell))
+                    continue;
+                if (!home.Contains(open.placement))
+                    goals.Add(cell);
+                else if (steps.TryAdd(cell, 1))
+                    queue.Enqueue(cell);
+            }
+            while (queue.Count > 0)
+            {
+                var cell = queue.Dequeue();
+                if (goals.Contains(cell))
+                    return steps[cell];
+                foreach (var d in new[] { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right })
+                    if (steps[cell] < 20 && !taken.Contains(cell + d) && steps.TryAdd(cell + d, steps[cell] + 1))
+                        queue.Enqueue(cell + d);
+            }
+            return int.MaxValue;
+        }
+
+        // Separate parts of a layout, leaving one connection out.
+        static int Parts(Layout layout, int without)
+        {
+            var part = new int[layout.Placements.Count];
+            for (int i = 0; i < part.Length; i++)
+                part[i] = i;
+            int Root(int i) => part[i] == i ? i : part[i] = Root(part[i]);
+            for (int c = 0; c < layout.Connections.Count; c++)
+                if (c != without)
+                    part[Root(layout.Connections[c].a.placement)] = Root(layout.Connections[c].b.placement);
+            int count = 0;
+            for (int i = 0; i < part.Length; i++)
+                if (Root(i) == i)
+                    count++;
+            return count;
+        }
+
         // ---- LevelPlan with real components ---------------------------------------------------------------------
 
         readonly List<Object> created = new();

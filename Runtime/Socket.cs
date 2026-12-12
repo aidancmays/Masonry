@@ -32,10 +32,14 @@ namespace Masonry
 
         public bool IsJoined => JoinedTo != null;
 
+        /// <summary>True on both sockets of a joint made to join two parts of a level (<see cref="LayoutSettings.joinParts"/>).</summary>
+        public bool JoinsParts { get; internal set; }
+
         /// <summary>Records the result of a build and switches the joined / open objects.</summary>
         public void SetJoined(Socket other)
         {
             JoinedTo = other;
+            JoinsParts = false;
             foreach (var go in whenJoined)
                 if (go != null)
                     go.SetActive(other != null);

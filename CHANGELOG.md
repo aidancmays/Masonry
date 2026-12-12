@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.14.0] - 2026-12-12
+- `LayoutSettings.joinParts`: parts of a level grown from different starts that never met are joined by a short run of
+  extra pieces, through one joint, marked `Socket.JoinsParts` (`Layout.PartJoins`). Off = layouts unchanged.
+- `LayoutBuilder.TryBuild`: a game can turn a layout down from its plan, before any piece is placed.
+
 ## [0.13.1] - 2026-12-11
 - Layouts are several times faster to build when a set asks for loops: tries that come out of growth short of pieces or
   of something they owe no longer search for loops. Some seeds give other layouts than in 0.13.0 (0 loops: unchanged).
