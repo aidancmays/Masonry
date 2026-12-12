@@ -55,6 +55,29 @@ namespace Masonry.Tests
         static LayoutGenerator Generator() => new(Pieces(), Settings, null, Objectives, KeyTiles, DeadEnds);
 
         [Test]
+        public void MaxDepthKeepsAPieceNearTheStart()
+        {
+            var pieces = Pieces();
+            var hub = Cell("Hub", PieceRole.Normal, 1f, null, North, South, East, West);
+            hub.minCount = hub.maxCount = 1;
+            hub.minDepth = 1;
+            hub.maxDepth = 2;
+            pieces.Add(hub);
+            var generator = new LayoutGenerator(pieces, Settings, null, Objectives, KeyTiles, DeadEnds);
+            int valid = 0;
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var layout = generator.Generate(seed);
+                foreach (var p in layout.Placements)
+                    if (pieces[p.piece] == hub)
+                        Assert.That(p.depth, Is.InRange(1, 2), $"seed {seed}");
+                if (layout.Valid)
+                    valid++;
+            }
+            Assert.Greater(valid, 30);
+        }
+
+        [Test]
         public void LongDeadEndsEndInSomething()
         {
             int valid = 0;

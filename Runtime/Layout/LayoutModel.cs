@@ -102,6 +102,8 @@ namespace Masonry
         public int maxCount;
         /// <summary>Fewest steps from the start piece (the start piece is depth 0).</summary>
         public int minDepth;
+        /// <summary>Most steps from the start piece. 0 = no limit.</summary>
+        public int maxDepth;
         /// <summary>Tag ids, counted by <see cref="TagRule"/>s.</summary>
         public int[] tags = Array.Empty<int>();
 

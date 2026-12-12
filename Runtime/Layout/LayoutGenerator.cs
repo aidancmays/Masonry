@@ -744,7 +744,7 @@ namespace Masonry
         bool Allowed(int piece, int depth, int parent)
         {
             var d = pieces[piece];
-            if ((d.maxCount > 0 && counts[piece] >= d.maxCount) || depth < d.minDepth)
+            if ((d.maxCount > 0 && counts[piece] >= d.maxCount) || depth < d.minDepth || (d.maxDepth > 0 && depth > d.maxDepth))
                 return false;
 
             for (int r = 0; r < tagRules.Length; r++)

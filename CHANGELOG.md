@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.15.0] - 2026-12-12
+- Piece Set entries: `maxDepth`, most steps from the start piece (0 = no limit), to keep a piece near the entrance.
+
 ## [0.14.0] - 2026-12-12
 - `LayoutSettings.joinParts`: parts of a level grown from different starts that never met are joined by a short run of
   extra pieces, through one joint, marked `Socket.JoinsParts` (`Layout.PartJoins`). Off = layouts unchanged.

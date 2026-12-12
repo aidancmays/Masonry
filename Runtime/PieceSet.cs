@@ -25,6 +25,8 @@ namespace Masonry
             [Min(0)] public int maxCount;
             [Tooltip("Fewest steps from the start piece before this piece may appear. Use it to keep an exit far from the entrance.")]
             [Min(0)] public int minDepth;
+            [Tooltip("Most steps from the start piece this piece may appear at. 0 = no limit. Use it to keep a landmark near the entrance.")]
+            [Min(0)] public int maxDepth;
             [Tooltip("Only use this piece when the build has this flag; '!flag' = only when it does not. Several, comma separated, must all hold. Empty = always. Every build has 'main' (the level the build starts from) or 'linked' (a level reached through a Level Link), plus any flags the game passes in.")]
             public string condition;
 
@@ -275,6 +277,7 @@ namespace Masonry
                 d.minCount = e.minCount;
                 d.maxCount = e.maxCount;
                 d.minDepth = e.minDepth;
+                d.maxDepth = e.maxDepth;
                 definitions.Add(d);
                 used.Add(e);
             }
