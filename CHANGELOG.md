@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.13.1] - 2026-12-11
+- Layouts are several times faster to build when a set asks for loops: tries that come out of growth short of pieces or
+  of something they owe no longer search for loops. Some seeds give other layouts than in 0.13.0 (0 loops: unchanged).
+
 ## [0.13.0] - 2026-12-11
 - Loops: `LayoutSettings.loops` (wanted) and `minLoopSteps`. After growth, short runs of normal pieces (up to 4) join an
   open socket to another that is near in space but far along the layout. `Layout.Loops` counts every join that closed a

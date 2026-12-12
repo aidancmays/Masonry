@@ -200,7 +200,9 @@ namespace Masonry
                     stuck.Add(socket);
             }
 
-            CloseLoops();
+            // A layout still short of pieces won't meet its rules: no point in the search for loops.
+            if (grown >= min && Owed() == 0)
+                CloseLoops();
             Cap();
 
             layout.Loops = loopsMade;
