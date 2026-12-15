@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.18.0] - 2026-12-15
+- `Piece.ShapeTurn(a, b)` / `Piece.SameShape(a, b, quarterTurns)`: the same shape once turned about Y.
+- `LayoutBuilder.ReplacePiece(placed, prefab, quarterTurns, refresh)`: the new piece turned to fit.
+
 ## [0.17.0] - 2026-12-15
 - `Piece.Source`: the prefab a built piece came from.
 - `Piece.SameShape(a, b)`: same space and the same sockets (type, place, facing), so one can stand in for the other.

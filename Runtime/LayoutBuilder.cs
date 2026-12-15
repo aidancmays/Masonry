@@ -156,10 +156,16 @@ namespace Masonry
         /// With <paramref name="refresh"/>, boundaries are resolved again and generated borders redrawn; replacing many,
         /// pass false and call <see cref="RefreshBoundaries"/> once at the end.
         /// </summary>
-        public Piece ReplacePiece(Piece placed, Piece prefab, bool refresh = true)
+        public Piece ReplacePiece(Piece placed, Piece prefab, bool refresh = true) => ReplacePiece(placed, prefab, 0, refresh);
+
+        /// <summary>
+        /// Like <see cref="ReplacePiece(Piece, Piece, bool)"/>, with the new piece turned by <paramref name="quarterTurns"/>
+        /// about Y first (<see cref="Piece.ShapeTurn"/> finds the turn).
+        /// </summary>
+        public Piece ReplacePiece(Piece placed, Piece prefab, int quarterTurns, bool refresh = true)
         {
             int index = built.IndexOf(placed);
-            if (index < 0 || prefab == null || !Piece.SameShape(placed, prefab))
+            if (index < 0 || prefab == null || !Piece.SameShape(placed, prefab, quarterTurns))
                 return null;
             int level = placed.Level;
             var list = level >= 0 && level < levelPieces.Count ? levelPieces[level] : null;
@@ -168,7 +174,8 @@ namespace Masonry
                 return null;
 
             var instance = Instantiate(prefab, transform);
-            instance.transform.SetLocalPositionAndRotation(placed.transform.localPosition, placed.transform.localRotation);
+            instance.transform.SetLocalPositionAndRotation(placed.transform.localPosition,
+                placed.transform.localRotation * Quaternion.Euler(0f, 90f * quarterTurns, 0f));
             var oldName = placed.name;
             int cut = oldName.LastIndexOf(" (", StringComparison.Ordinal);
             instance.name = $"{prefab.name}{(cut >= 0 ? oldName.Substring(cut) : "")}";

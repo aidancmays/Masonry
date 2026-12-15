@@ -57,14 +57,34 @@ namespace Masonry
         /// same space, and a socket of the same type at the same place facing the same way for every socket of
         /// <paramref name="a"/>, and none more. Compared in each piece's own space, so prefabs and built pieces both work.
         /// </summary>
-        public static bool SameShape(Piece a, Piece b)
+        public static bool SameShape(Piece a, Piece b) => SameShape(a, b, 0);
+
+        /// <summary>
+        /// The quarter turns about Y (0 to 3) that make <paramref name="b"/> the same shape as <paramref name="a"/>
+        /// (<see cref="SameShape(Piece, Piece)"/> once turned), or -1 when no turn does. For one tile standing in for every
+        /// tile of its shape however each was drawn (a T drawn facing north and one facing east).
+        /// </summary>
+        public static int ShapeTurn(Piece a, Piece b)
+        {
+            for (int turn = 0; turn < 4; turn++)
+                if (SameShape(a, b, turn))
+                    return turn;
+            return -1;
+        }
+
+        /// <summary><paramref name="b"/> turned by <paramref name="quarterTurns"/> about Y is the same shape as <paramref name="a"/>.</summary>
+        public static bool SameShape(Piece a, Piece b, int quarterTurns)
         {
             if (a == null || b == null)
                 return false;
             // A prefab's cached sockets can be from before it was last saved.
             a.RefreshSockets();
             b.RefreshSockets();
-            if ((a.Bounds.center - b.Bounds.center).sqrMagnitude > 0.01f * 0.01f || (a.Bounds.size - b.Bounds.size).sqrMagnitude > 0.01f * 0.01f)
+            var turn = Quaternion.Euler(0f, 90f * quarterTurns, 0f);
+            var bSize = b.Bounds.size;
+            if ((quarterTurns & 1) == 1)
+                bSize = new Vector3(bSize.z, bSize.y, bSize.x);
+            if ((a.Bounds.center - turn * b.Bounds.center).sqrMagnitude > 0.01f * 0.01f || (a.Bounds.size - bSize).sqrMagnitude > 0.01f * 0.01f)
                 return false;
             var sa = a.Sockets;
             var sb = b.Sockets;
@@ -80,8 +100,8 @@ namespace Masonry
                 {
                     if (used[j] || sb[j].Type != s.Type)
                         continue;
-                    var q = b.transform.InverseTransformPoint(sb[j].transform.position);
-                    var g = b.transform.InverseTransformDirection(sb[j].transform.forward);
+                    var q = turn * b.transform.InverseTransformPoint(sb[j].transform.position);
+                    var g = turn * b.transform.InverseTransformDirection(sb[j].transform.forward);
                     if ((p - q).sqrMagnitude < 0.05f * 0.05f && Vector3.Dot(f, g) > 0.99f)
                         match = j;
                 }
