@@ -107,6 +107,7 @@ namespace Masonry
                     instance.transform.SetLocalPositionAndRotation(placement.position, placement.Rotation);
                     instance.name = l == 0 ? $"{prefab.name} ({pieces.Count})" : $"{level.Set.name} / {prefab.name} ({pieces.Count})";
                     instance.PlacementIndex = pieces.Count;
+                    instance.Source = prefab;
                     instance.Depth = placement.depth;
                     instance.Level = l;
                     if (preview)
@@ -145,6 +146,95 @@ namespace Masonry
             Layout = levels[0].Layout;
             Built?.Invoke(this);
             return Layout;
+        }
+
+        /// <summary>
+        /// Puts <paramref name="prefab"/> where the built piece <paramref name="placed"/> stands, in its place in
+        /// <see cref="Pieces"/>, joined to the same neighbours, and removes the old one. The two must have the same shape
+        /// (<see cref="Piece.SameShape"/>), so the layout doesn't change: only what is in it. For dressing a part of a
+        /// layout differently (a wing of a floor in its own style). Returns the new piece, or null when it doesn't fit.
+        /// With <paramref name="refresh"/>, boundaries are resolved again and generated borders redrawn; replacing many,
+        /// pass false and call <see cref="RefreshBoundaries"/> once at the end.
+        /// </summary>
+        public Piece ReplacePiece(Piece placed, Piece prefab, bool refresh = true)
+        {
+            int index = built.IndexOf(placed);
+            if (index < 0 || prefab == null || !Piece.SameShape(placed, prefab))
+                return null;
+            int level = placed.Level;
+            var list = level >= 0 && level < levelPieces.Count ? levelPieces[level] : null;
+            int inLevel = list != null ? list.IndexOf(placed) : -1;
+            if (inLevel < 0)
+                return null;
+
+            var instance = Instantiate(prefab, transform);
+            instance.transform.SetLocalPositionAndRotation(placed.transform.localPosition, placed.transform.localRotation);
+            var oldName = placed.name;
+            int cut = oldName.LastIndexOf(" (", StringComparison.Ordinal);
+            instance.name = $"{prefab.name}{(cut >= 0 ? oldName.Substring(cut) : "")}";
+            instance.PlacementIndex = placed.PlacementIndex;
+            instance.Depth = placed.Depth;
+            instance.Level = level;
+            instance.Source = prefab;
+            if (builtAsPreview)
+                SetHideFlags(instance.transform, HideFlags.DontSave);
+
+            // The same joins, socket for socket (matched by place, not order).
+            var newSockets = instance.Sockets;
+            var used = new bool[newSockets.Length];
+            foreach (var old in placed.Sockets)
+            {
+                Socket match = null;
+                for (int j = 0; j < newSockets.Length && match == null; j++)
+                    if (!used[j] && newSockets[j].Type == old.Type && (newSockets[j].transform.position - old.transform.position).sqrMagnitude < 0.05f * 0.05f)
+                    {
+                        match = newSockets[j];
+                        used[j] = true;
+                    }
+                if (match == null)
+                    continue;
+                var other = old.JoinedTo;
+                bool joinsParts = old.JoinsParts;
+                match.SetJoined(other);
+                match.JoinsParts = joinsParts;
+                if (other != null)
+                {
+                    bool otherJoins = other.JoinsParts;
+                    other.SetJoined(match);
+                    other.JoinsParts = otherJoins;
+                }
+            }
+            for (int j = 0; j < newSockets.Length; j++)
+                if (!used[j])
+                    newSockets[j].SetJoined(null);
+
+            built[index] = instance;
+            list[inLevel] = instance;
+            placed.gameObject.SetActive(false);
+            if (Application.isPlaying)
+                Destroy(placed.gameObject);
+            else
+                DestroyImmediate(placed.gameObject);
+
+            if (refresh)
+                RefreshBoundaries();
+            return instance;
+        }
+
+        /// <summary>Resolves every level's boundaries again and redraws the generated borders (after replacing pieces).</summary>
+        public void RefreshBoundaries()
+        {
+            for (int l = 0; l < levels.Count && l < levelPieces.Count; l++)
+            {
+                var set = levels[l].Set;
+                BoundaryResolver.Resolve(levelPieces[l], set);
+                if (set.GeneratedBorders)
+                    foreach (var piece in levelPieces[l])
+                        foreach (var b in piece.Boundaries)
+                            if (!b.HandArt)
+                                b.HideAll();
+            }
+            DrawBorders(null);
         }
 
         /// <summary>

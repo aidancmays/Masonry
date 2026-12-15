@@ -49,6 +49,49 @@ namespace Masonry
         /// <summary>Which level of the builder's last build this piece belongs to (0 = the builder's own set).</summary>
         public int Level { get; internal set; }
 
+        /// <summary>The prefab a built piece was made from (null when not built by a builder).</summary>
+        public Piece Source { get; internal set; }
+
+        /// <summary>
+        /// True when <paramref name="b"/> can stand where <paramref name="a"/> stands without changing the layout: the
+        /// same space, and a socket of the same type at the same place facing the same way for every socket of
+        /// <paramref name="a"/>, and none more. Compared in each piece's own space, so prefabs and built pieces both work.
+        /// </summary>
+        public static bool SameShape(Piece a, Piece b)
+        {
+            if (a == null || b == null)
+                return false;
+            // A prefab's cached sockets can be from before it was last saved.
+            a.RefreshSockets();
+            b.RefreshSockets();
+            if ((a.Bounds.center - b.Bounds.center).sqrMagnitude > 0.01f * 0.01f || (a.Bounds.size - b.Bounds.size).sqrMagnitude > 0.01f * 0.01f)
+                return false;
+            var sa = a.Sockets;
+            var sb = b.Sockets;
+            if (sa.Length != sb.Length)
+                return false;
+            var used = new bool[sb.Length];
+            foreach (var s in sa)
+            {
+                var p = a.transform.InverseTransformPoint(s.transform.position);
+                var f = a.transform.InverseTransformDirection(s.transform.forward);
+                int match = -1;
+                for (int j = 0; j < sb.Length && match < 0; j++)
+                {
+                    if (used[j] || sb[j].Type != s.Type)
+                        continue;
+                    var q = b.transform.InverseTransformPoint(sb[j].transform.position);
+                    var g = b.transform.InverseTransformDirection(sb[j].transform.forward);
+                    if ((p - q).sqrMagnitude < 0.05f * 0.05f && Vector3.Dot(f, g) > 0.99f)
+                        match = j;
+                }
+                if (match < 0)
+                    return false;
+                used[match] = true;
+            }
+            return true;
+        }
+
         /// <summary>Forgets cached sockets, after adding or removing sockets by script.</summary>
         public void RefreshSockets()
         {

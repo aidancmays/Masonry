@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0] - 2026-12-15
+- `Piece.Source`: the prefab a built piece came from.
+- `Piece.SameShape(a, b)`: same space and the same sockets (type, place, facing), so one can stand in for the other.
+- `LayoutBuilder.ReplacePiece(placed, prefab, refresh)` swaps a built piece for one of the same shape, keeping its joins,
+  and `RefreshBoundaries()` resolves boundaries and redraws borders after a batch of swaps. For dressing part of a layout
+  in its own style without changing the layout.
+
 ## [0.16.0] - 2026-12-12
 - `BuildOptions.hubTag` (`LayoutGenerator.HubTag`): the piece with this tag nearest the start is put on a loop of at
   least `minLoopSteps` pieces, by a run of up to 7 more where one fits. None set = layouts unchanged.
